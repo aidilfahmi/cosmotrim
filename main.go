@@ -1,5 +1,5 @@
 package main
 
-import "cosmos-pruner/cmd"
+import "github.com/aidilfahmi/cosmotrim/cmd"
 
 func main() { cmd.Execute() }

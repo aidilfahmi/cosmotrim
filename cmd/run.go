@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"cosmos-pruner/internal/appprune"
-	"cosmos-pruner/internal/cometprune"
-	"cosmos-pruner/internal/dbutil"
-	"cosmos-pruner/internal/orphans"
-	"cosmos-pruner/internal/txindex"
+	"github.com/aidilfahmi/cosmotrim/internal/appprune"
+	"github.com/aidilfahmi/cosmotrim/internal/cometprune"
+	"github.com/aidilfahmi/cosmotrim/internal/dbutil"
+	"github.com/aidilfahmi/cosmotrim/internal/orphans"
+	"github.com/aidilfahmi/cosmotrim/internal/txindex"
 )
 
 var logger = log.New(os.Stdout, "", log.LstdFlags)

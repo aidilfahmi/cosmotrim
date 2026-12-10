@@ -21,7 +21,7 @@ type options struct {
 func Execute() {
 	var o options
 	root := &cobra.Command{
-		Use:           "cosmos-pruner",
+		Use:           "cosmotrim",
 		Short:         "Offline pruner for CometBFT v0.40 / Cosmos SDK v0.55 (store/v2, IAVL v1) node data",
 		SilenceUsage:  true,
 		SilenceErrors: false,

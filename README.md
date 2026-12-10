@@ -1,4 +1,4 @@
-# cosmos-pruner
+# cosmotrim
 
 Offline pruner for nodes on **CometBFT v0.38** and **Cosmos SDK v0.50 (store v1, IAVL v1)**, such as AtomOne v4.
 
@@ -37,8 +37,8 @@ Tested with unit tests against the real stores and indexers of these versions. I
 ## Build
 
 ```sh
-make build      # -> build/cosmos-pruner
-make install    # -> $GOPATH/bin/cosmos-pruner
+make build      # -> build/cosmotrim
+make install    # -> $GOPATH/bin/cosmotrim
 make test
 ```
 
@@ -47,10 +47,10 @@ This needs Go 1.26 or newer. With `GOTOOLCHAIN=auto`, Go downloads it automatica
 ## Usage
 
 ```sh
-cosmos-pruner info  ~/.atomone/data                  # read-only overview
-cosmos-pruner prune ~/.atomone/data --dry-run        # show plan
-cosmos-pruner prune ~/.atomone/data --blocks 100 --versions 10
-cosmos-pruner stats ~/.atomone/data                  # what takes space, per db and key type
+cosmotrim info  ~/.atomone/data                  # read-only overview
+cosmotrim prune ~/.atomone/data --dry-run        # show plan
+cosmotrim prune ~/.atomone/data --blocks 100 --versions 10
+cosmotrim stats ~/.atomone/data                  # what takes space, per db and key type
 ```
 
 | Flag | Default | Meaning |

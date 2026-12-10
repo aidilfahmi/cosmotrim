@@ -1,7 +1,7 @@
 BUILD_FLAGS := -tags pebbledb -trimpath -ldflags '-w -s'
 
 build:
-	go build $(BUILD_FLAGS) -o build/cosmos-pruner .
+	go build $(BUILD_FLAGS) -o build/cosmotrim .
 
 install:
 	go install $(BUILD_FLAGS) .

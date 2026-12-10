@@ -1,4 +1,4 @@
-module cosmos-pruner
+module github.com/aidilfahmi/cosmotrim
 
 go 1.26.0
 
