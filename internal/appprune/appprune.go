@@ -1,7 +1,7 @@
 // Package appprune prunes old IAVL versions from a Cosmos SDK v0.50 (store
 // v1.x, IAVL v1) application database.
 //
-// Layout read here, as written by cosmossdk.io/store/rootmulti:
+// Layout read here, as written by github.com/cosmos/cosmos-sdk/store/v2/rootmulti:
 //
 //	s/latest          latest committed version (gogoproto Int64Value)
 //	s/<version>       CommitInfo for that version
@@ -18,8 +18,8 @@ import (
 	"fmt"
 	"sort"
 
-	storetypes "cosmossdk.io/store/types"
 	dbm "github.com/cosmos/cosmos-db"
+	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	gogotypes "github.com/cosmos/gogoproto/types"
 	"github.com/cosmos/iavl"
 	idb "github.com/cosmos/iavl/db"

@@ -2,16 +2,18 @@
 
 Offline pruner for nodes on **CometBFT v0.38** and **Cosmos SDK v0.50 (store v1, IAVL v1)**, such as AtomOne v4.
 
-It is built against the same library versions as `atomoned` v4.2.0, so it reads and writes the data in exactly the format the node does.
+This branch (`sdk-0.55`) targets the newest generation: **CometBFT v0.40** and **Cosmos SDK v0.55** (`cosmos-sdk/store/v2`, IAVL v1.2.x).
+For CometBFT v0.38 and SDK v0.50 to v0.53 (for example AtomOne v4) use the `main` branch.
 
 | Library | Version |
 |---|---|
-| cometbft | v0.38.23 |
-| cometbft-db | v0.14.1 |
-| cosmossdk.io/store | v1.1.2 |
-| cosmos/iavl | v1.2.2 |
+| cometbft | v0.40.1 |
+| cometbft-db | v0.14.3 |
+| github.com/cosmos/cosmos-sdk/store/v2 | v2.0.0 |
+| cosmos/iavl | v1.2.9 |
 | cosmos/cosmos-db | v1.1.3 |
-| goleveldb | same replace as the SDK |
+
+Tested with unit tests against the real stores and indexers of these versions. It has not yet been run against a live SDK v0.55 node: use `info` and `--dry-run` first.
 
 ## What it prunes
 
@@ -40,7 +42,7 @@ make install    # -> $GOPATH/bin/cosmos-pruner
 make test
 ```
 
-This needs Go 1.23 or newer. With `GOTOOLCHAIN=auto`, Go downloads it automatically.
+This needs Go 1.26 or newer. With `GOTOOLCHAIN=auto`, Go downloads it automatically.
 
 ## Usage
 
@@ -65,7 +67,7 @@ cosmos-pruner stats ~/.atomone/data                  # what takes space, per db 
 
 ## Not supported
 
-- Other SDK/CometBFT generations, such as SDK ≤ v0.47 with IAVL v0.x, or CometBFT v1.x. Build a matching version for those.
+- Other SDK/CometBFT generations: use the `main` branch for CometBFT v0.38 / SDK v0.50 to v0.53. SDK ≤ v0.47 with IAVL v0.x is not supported.
 - rocksdb and cleveldb backends.
 
 ## Warning

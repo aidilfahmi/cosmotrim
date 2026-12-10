@@ -22,7 +22,7 @@ func Execute() {
 	var o options
 	root := &cobra.Command{
 		Use:           "cosmos-pruner",
-		Short:         "Offline pruner for CometBFT v0.38 / Cosmos SDK v0.50 (IAVL v1) node data",
+		Short:         "Offline pruner for CometBFT v0.40 / Cosmos SDK v0.55 (store/v2, IAVL v1) node data",
 		SilenceUsage:  true,
 		SilenceErrors: false,
 	}
