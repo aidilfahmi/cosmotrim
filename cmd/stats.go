@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"cosmos-pruner/internal/dbutil"
+	"github.com/aidilfahmi/cosmotrim/internal/dbutil"
 )
 
 type iterator interface {
