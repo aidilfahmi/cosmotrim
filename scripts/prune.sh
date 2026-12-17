@@ -19,13 +19,16 @@
 #   -x  delete tx_index.db instead of pruning it (fast, but ALL indexed txs,
 #       recent ones too, become unsearchable until the node indexes new blocks)
 #   -n  dry run: node is NOT stopped, nothing is changed
+#   -S  install a sudoers rule so this user may run "systemctl stop/start
+#       <service>" without a password (needed for cron), then exit.
+#       Only -s is required. Asks for your sudo password once.
 set -uo pipefail
 
-SERVICE="" DATA="" BLOCKS=1000 VERSIONS=10 MIN_FREE_GB=3 LOG="" PRUNER="" DRY=0 DROP_TX=0
+SERVICE="" DATA="" BLOCKS=1000 VERSIONS=10 MIN_FREE_GB=3 LOG="" PRUNER="" DRY=0 DROP_TX=0 SUDOERS=0
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
 
-while getopts "s:d:b:v:g:l:p:nxh" opt; do
+while getopts "s:d:b:v:g:l:p:nxSh" opt; do
   case $opt in
     s) SERVICE=$OPTARG ;;
     d) DATA=$OPTARG ;;
@@ -36,10 +39,36 @@ while getopts "s:d:b:v:g:l:p:nxh" opt; do
     p) PRUNER=$OPTARG ;;
     n) DRY=1 ;;
     x) DROP_TX=1 ;;
+    S) SUDOERS=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
 done
+
+# Install a sudoers rule limited to stop/start of this one service.
+install_sudoers() {
+  [ -n "$SERVICE" ] || { echo "-S needs -s <service>" >&2; exit 1; }
+  local user sysctl file tmp dir=${SUDOERS_DIR:-/etc/sudoers.d}
+  user=$(id -un)
+  [ "$user" != root ] || { echo "run -S as the normal user that runs cron, not root" >&2; exit 1; }
+  # Names go into a sudoers file: allow only plain characters.
+  [[ $user =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { echo "unsafe user name: $user" >&2; exit 1; }
+  [[ $SERVICE =~ ^[A-Za-z0-9_.@-]+$ ]] || { echo "unsafe service name: $SERVICE" >&2; exit 1; }
+  sysctl=$(command -v systemctl) || { echo "systemctl not found" >&2; exit 1; }
+  [[ $sysctl == /* ]] || { echo "systemctl path is not absolute: $sysctl" >&2; exit 1; }
+  # sudoers.d ignores names containing '.', so keep the file name plain.
+  file="$dir/cosmotrim-prune-${SERVICE//[^A-Za-z0-9_-]/_}"
+  tmp=$(mktemp) || exit 1
+  trap 'rm -f "$tmp"' EXIT
+  echo "$user ALL=(root) NOPASSWD: $sysctl stop $SERVICE, $sysctl start $SERVICE" > "$tmp"
+  echo "Rule to install in $file:"; sed 's/^/  /' "$tmp"
+  sudo visudo -cf "$tmp" >/dev/null || { echo "sudoers syntax check failed, nothing installed" >&2; exit 1; }
+  sudo install -m 0440 -o root -g root "$tmp" "$file" || { echo "install failed" >&2; exit 1; }
+  echo "Installed. $user can now stop/start $SERVICE without a password."
+  echo "Test: sudo -n $sysctl start $SERVICE"
+  exit 0
+}
+[ "$SUDOERS" -eq 1 ] && install_sudoers
 
 [ -n "$SERVICE" ] && [ -n "$DATA" ] || usage 1
 
