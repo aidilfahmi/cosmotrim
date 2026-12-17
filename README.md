@@ -64,6 +64,50 @@ cosmotrim stats ~/.atomone/data                  # what takes space, per db and 
 | `--force` | false | Also delete block headers, commits and parts that are kept for the evidence window, and the state entries below the retain height. The node can then no longer verify evidence older than the retained blocks. |
 | `--dry-run` | false | Change nothing |
 
+## Speed and disk space
+
+- `application.db` is pruned at the same time as the CometBFT databases. Only `tx_index.db` has to wait for the block store, because it needs the retain height. `blockstore.db` and `state.db` are compacted at the same time too.
+- Cleaning the old `s/<version>` commit infos scans only those keys, not the whole IAVL data.
+- Long steps print progress, for example `tx_index: scanned N keys, deleted M so far` every 30 seconds. A quiet minute is not a hang.
+- Scanning a large `tx_index.db` is the slowest step. If you do not serve tx queries, `--drop-tx-index` replaces it with a delete that takes seconds.
+- Deleting data does not give the space back until compaction, and compaction writes new files before it removes the old ones. Keep some free space, a few GB on a large database. Databases are compacted in parallel, so the peak is higher than one at a time. With little free space, run `--drop-tx-index` first, since it frees space at once, or use `--compact=false`.
+
+## Running it from cron: scripts/prune.sh
+
+[scripts/prune.sh](scripts/prune.sh) stops the node's systemd service, runs `cosmotrim prune`, and always starts the node again, even if the prune fails. It writes a log (default `~/cosmotrim-<service>.log`, last 3000 lines kept).
+
+```sh
+scripts/prune.sh -s <service> -d <node-home-or-data-dir> [options]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-s` | | systemd service of the node (required) |
+| `-d` | | node home or its `data/` dir (required) |
+| `-b` | 1000 | Newest blocks to keep |
+| `-v` | 10 | Newest app versions to keep |
+| `-g` | 3 | Minimum free GB required, checked before the node is stopped. `0` turns the check off |
+| `-l` | `~/cosmotrim-<service>.log` | Log file |
+| `-p` | from `PATH` | Path to `cosmotrim`. Set it in cron, which has a short `PATH` |
+| `-x` | off | Pass `--drop-tx-index`: delete `tx_index.db` instead of pruning it |
+| `-n` | off | Dry run: the node is not stopped and nothing changes |
+| `-S` | | Install the sudoers rule below, then exit |
+
+Run by hand, the output is shown on the terminal and also logged. Under cron only the log is written. Early errors, such as a missing data dir or binary, are logged too.
+
+The script needs `sudo systemctl stop/start`, and cron cannot type a password. `-S` installs a rule that allows only those two commands for that one service:
+
+```sh
+scripts/prune.sh -S -s <service>      # run once as the normal user, asks for your sudo password
+sudo -n systemctl start <service>     # must not ask for a password
+```
+
+It writes `/etc/sudoers.d/cosmotrim-prune-<service>` after a `visudo -c` check. Do not run cron as root: `cosmotrim` would then create root-owned files in the node's data dir.
+
+```cron
+0 3 * * 6 /home/user/cosmotrim/scripts/prune.sh -s atomoned -d /home/user/.atomone -p /home/user/go/bin/cosmotrim
+```
+
 ## Not supported
 
 - Other SDK/CometBFT generations, such as SDK ≤ v0.47 with IAVL v0.x, or CometBFT v1.x. Build a matching version for those.
