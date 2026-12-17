@@ -16,14 +16,16 @@
 #   -g  minimum free GB required         (default 3)
 #   -l  log file                         (default ~/cosmotrim-<service>.log)
 #   -p  path to cosmotrim                (default: from PATH)
+#   -x  delete tx_index.db instead of pruning it (fast, but ALL indexed txs,
+#       recent ones too, become unsearchable until the node indexes new blocks)
 #   -n  dry run: node is NOT stopped, nothing is changed
 set -uo pipefail
 
-SERVICE="" DATA="" BLOCKS=1000 VERSIONS=10 MIN_FREE_GB=3 LOG="" PRUNER="" DRY=0
+SERVICE="" DATA="" BLOCKS=1000 VERSIONS=10 MIN_FREE_GB=3 LOG="" PRUNER="" DRY=0 DROP_TX=0
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
 
-while getopts "s:d:b:v:g:l:p:nh" opt; do
+while getopts "s:d:b:v:g:l:p:nxh" opt; do
   case $opt in
     s) SERVICE=$OPTARG ;;
     d) DATA=$OPTARG ;;
@@ -33,6 +35,7 @@ while getopts "s:d:b:v:g:l:p:nh" opt; do
     l) LOG=$OPTARG ;;
     p) PRUNER=$OPTARG ;;
     n) DRY=1 ;;
+    x) DROP_TX=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
@@ -59,6 +62,9 @@ die() {
   exit 1
 }
 
+EXTRA=()
+[ "$DROP_TX" -eq 1 ] && EXTRA+=(--drop-tx-index)
+
 # Accept either the node home or its data dir.
 [ -d "$DATA/data" ] && DATA="$DATA/data"
 [ -d "$DATA" ] || die "data dir not found: $DATA"
@@ -67,7 +73,7 @@ die() {
 [ -x "$PRUNER" ] || die "cosmotrim not found: $PRUNER (use -p)"
 
 if [ "$DRY" -eq 1 ]; then
-  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" --dry-run 2>&1 | tee -a "$LOG"
+  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" ${EXTRA[@]+"${EXTRA[@]}"} --dry-run 2>&1 | tee -a "$LOG"
   exit "${PIPESTATUS[0]}"
 fi
 
@@ -95,10 +101,10 @@ fi
 trap start_node EXIT
 
 if [ "$TTY" -eq 1 ]; then
-  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" 2>&1 | tee -a "$LOG"
+  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee -a "$LOG"
   rc=${PIPESTATUS[0]}
 else
-  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" >> "$LOG" 2>&1
+  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" ${EXTRA[@]+"${EXTRA[@]}"} >> "$LOG" 2>&1
   rc=$?
 fi
 if [ "$rc" -ne 0 ]; then
