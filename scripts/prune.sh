@@ -40,15 +40,31 @@ done
 
 [ -n "$SERVICE" ] && [ -n "$DATA" ] || usage 1
 
+LOG=${LOG:-$HOME/cosmotrim-$SERVICE.log}
+# Show progress on the terminal when run by hand; under cron (no tty) write only
+# to the log file so cron does not mail the output.
+if [ -t 1 ]; then TTY=1; else TTY=0; fi
+log() {
+  local line; line="$(date '+%F %T') [prune.sh] $*"
+  echo "$line" >> "$LOG"
+  [ "$TTY" -eq 1 ] && echo "$line"
+  return 0
+}
+
+# Fatal error: written to the log as well as stderr, so a cron run that stops
+# early still leaves a trace.
+die() {
+  echo "$(date '+%F %T') [prune.sh] ERROR: $*" >> "$LOG"
+  echo "$*" >&2
+  exit 1
+}
+
 # Accept either the node home or its data dir.
 [ -d "$DATA/data" ] && DATA="$DATA/data"
-[ -d "$DATA" ] || { echo "data dir not found: $DATA" >&2; exit 1; }
+[ -d "$DATA" ] || die "data dir not found: $DATA"
 
 [ -n "$PRUNER" ] || PRUNER=$(command -v cosmotrim || echo "$HOME/go/bin/cosmotrim")
-[ -x "$PRUNER" ] || { echo "cosmotrim not found: $PRUNER (use -p)" >&2; exit 1; }
-
-LOG=${LOG:-$HOME/cosmotrim-$SERVICE.log}
-log() { echo "$(date '+%F %T') [prune.sh] $*" >> "$LOG"; }
+[ -x "$PRUNER" ] || die "cosmotrim not found: $PRUNER (use -p)"
 
 if [ "$DRY" -eq 1 ]; then
   "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" --dry-run 2>&1 | tee -a "$LOG"
@@ -78,8 +94,13 @@ if ! sudo systemctl stop "$SERVICE"; then
 fi
 trap start_node EXIT
 
-"$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" >> "$LOG" 2>&1
-rc=$?
+if [ "$TTY" -eq 1 ]; then
+  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" 2>&1 | tee -a "$LOG"
+  rc=${PIPESTATUS[0]}
+else
+  "$PRUNER" prune "$DATA" --blocks "$BLOCKS" --versions "$VERSIONS" >> "$LOG" 2>&1
+  rc=$?
+fi
 if [ "$rc" -ne 0 ]; then
   log "ERROR: pruner exited with code $rc (see lines above)"
 else
