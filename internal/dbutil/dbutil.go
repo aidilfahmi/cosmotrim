@@ -96,6 +96,38 @@ func OpenApp(name, backend, dataDir string) (dbm.DB, error) {
 	return db, nil
 }
 
+// Drop deletes <dataDir>/<name>.db entirely and returns the bytes it freed.
+// It first opens the database, which fails if a node still holds its lock, and
+// it refuses symlinks, so only a real directory directly inside dataDir is
+// ever removed.
+func Drop(name, backend, dataDir string) (int64, error) {
+	path := filepath.Join(dataDir, name+".db")
+	st, err := os.Lstat(path)
+	if err != nil {
+		return 0, err
+	}
+	if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return 0, fmt.Errorf("%s is not a plain directory, refusing to delete", path)
+	}
+	db, err := OpenComet(name, backend, dataDir)
+	if err != nil {
+		return 0, err
+	}
+	if err := db.Close(); err != nil {
+		return 0, err
+	}
+	var size int64
+	_ = filepath.WalkDir(path, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if info, ierr := d.Info(); ierr == nil {
+				size += info.Size()
+			}
+		}
+		return nil
+	})
+	return size, os.RemoveAll(path)
+}
+
 // CompactComet compacts the whole key range of a CometBFT database.
 func CompactComet(db cmtdb.DB) error {
 	return db.Compact(nil, nil)

@@ -147,6 +147,9 @@ func runPrune(dataDir string, o options) error {
 	// The application state does not depend on the CometBFT databases (the app
 	// height above is already read), so it runs alongside them. Only tx_index
 	// needs the retain height from the block store, so those two stay in order.
+	// --drop-tx-index replaces the (slow) tx_index scan.
+	scanTx := o.txIndex && !o.dropTxIndex
+
 	var wg sync.WaitGroup
 	wg.Add(2)
 
@@ -154,15 +157,20 @@ func runPrune(dataDir string, o options) error {
 		defer wg.Done()
 		// 1. Block store + state store. The retain height also drives tx_index.
 		var retain int64
-		if dbutil.Exists(dir, "blockstore") && (o.tendermint || o.txIndex) {
+		if dbutil.Exists(dir, "blockstore") && (o.tendermint || scanTx) {
 			var err error
 			if retain, err = pruneComet(dir, app, o); err != nil {
 				fail("blockstore/state", err)
 			}
 		}
 		// 2. Tx and block index.
-		if o.txIndex && retain > 0 && dbutil.Exists(dir, "tx_index") {
+		if scanTx && retain > 0 && dbutil.Exists(dir, "tx_index") {
 			if err := pruneTxIndex(dir, retain, o); err != nil {
+				fail("tx_index", err)
+			}
+		}
+		if o.dropTxIndex && dbutil.Exists(dir, "tx_index") {
+			if err := dropTxIndex(dir, o); err != nil {
 				fail("tx_index", err)
 			}
 		}
@@ -279,6 +287,19 @@ func sweepStep(name string, fn func() (scanned, deleted int, err error)) (int, e
 		return deleted, fmt.Errorf("%s cleanup: %w", name, err)
 	}
 	return deleted, nil
+}
+
+func dropTxIndex(dir string, o options) error {
+	if o.dryRun {
+		logf("tx_index: would delete tx_index.db entirely (--drop-tx-index)")
+		return nil
+	}
+	freed, err := dbutil.Drop("tx_index", o.backend, dir)
+	if err != nil {
+		return err
+	}
+	logf("tx_index: deleted tx_index.db (%.2f GB freed); the node recreates it empty on start", float64(freed)/1e9)
+	return nil
 }
 
 func pruneTxIndex(dir string, retain int64, o options) error {

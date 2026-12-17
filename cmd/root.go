@@ -7,15 +7,16 @@ import (
 )
 
 type options struct {
-	backend    string
-	blocks     uint64
-	versions   uint64
-	tendermint bool
-	cosmosSdk  bool
-	txIndex    bool
-	compact    bool
-	dryRun     bool
-	force      bool
+	backend     string
+	blocks      uint64
+	versions    uint64
+	tendermint  bool
+	cosmosSdk   bool
+	txIndex     bool
+	dropTxIndex bool
+	compact     bool
+	dryRun      bool
+	force       bool
 }
 
 func Execute() {
@@ -43,6 +44,7 @@ func Execute() {
 	f.BoolVar(&o.tendermint, "tendermint", true, "prune blockstore.db and state.db")
 	f.BoolVar(&o.cosmosSdk, "cosmos-sdk", true, "prune application.db")
 	f.BoolVar(&o.txIndex, "tx_index", true, "prune tx_index.db")
+	f.BoolVar(&o.dropTxIndex, "drop-tx-index", false, "delete tx_index.db instead of pruning it (fast; ALL indexed txs, also recent ones, become unsearchable; the node recreates it empty)")
 	f.BoolVar(&o.compact, "compact", true, "compact pruned databases afterwards")
 	f.BoolVar(&o.force, "force", false, "also delete block headers/commits kept for evidence (node can no longer verify older evidence)")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show what would be pruned, change nothing")

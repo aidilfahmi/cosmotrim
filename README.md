@@ -59,6 +59,7 @@ cosmotrim stats ~/.atomone/data                  # what takes space, per db and 
 | `--tendermint` | true | Prune `blockstore.db` and `state.db` |
 | `--cosmos-sdk` | true | Prune `application.db` |
 | `--tx_index` | true | Prune `tx_index.db` |
+| `--drop-tx-index` | false | Delete `tx_index.db` instead of pruning it. Takes seconds, but every indexed tx, recent ones too, can no longer be found by `tx` / `tx_search` until the node indexes new blocks. The node recreates the database empty on start. Use it only if you do not serve tx queries. |
 | `--compact` | true | Compact the databases afterwards |
 | `--force` | false | Also delete block headers, commits and parts that are kept for the evidence window, and the state entries below the retain height. The node can then no longer verify evidence older than the retained blocks. |
 | `--dry-run` | false | Change nothing |
