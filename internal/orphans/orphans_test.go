@@ -90,8 +90,13 @@ func TestCommitInfos(t *testing.T) {
 	for _, k := range []string{"s/1", "s/9", "s/10", "s/latest", "s/k:bank/n1", "s/100"} {
 		db.Set([]byte(k), []byte("x"))
 	}
-	if _, n, err := CommitInfos(db, 10, false); err != nil || n != 2 {
+	scanned, n, err := CommitInfos(db, 10, false)
+	if err != nil || n != 2 {
 		t.Fatalf("n=%d err=%v", n, err)
+	}
+	// Only the 4 numeric commit infos are visited, not latest or IAVL keys.
+	if scanned != 4 {
+		t.Fatalf("scanned=%d, want 4", scanned)
 	}
 	for _, k := range []string{"s/10", "s/100", "s/latest", "s/k:bank/n1"} {
 		if !has(db, k) {

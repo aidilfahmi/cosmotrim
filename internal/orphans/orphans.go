@@ -296,6 +296,10 @@ func Blocks(db cmtdb.DB, floor int64, dry bool) (scanned, deleted int, err error
 
 // CommitInfos deletes the "s/<version>" commit infos below floor from
 // application.db. "s/latest" and "s/k:..." keys are never touched.
+//
+// Only the range ["s/0", "s/:") is scanned: a version starts with a digit
+// ('0'..'9'), and ':' is the byte right after '9'. This skips every
+// "s/k:<store>/..." IAVL key, which is nearly the whole database.
 func CommitInfos(db cmtdb.DB, floor int64, dry bool) (scanned, deleted int, err error) {
 	if floor <= 1 {
 		return 0, 0, nil
@@ -306,5 +310,5 @@ func CommitInfos(db cmtdb.DB, floor int64, dry bool) (scanned, deleted int, err 
 		}
 		return nil
 	}
-	return Sweep(db, []byte("s/"), []byte("s0"), dry, pick)
+	return Sweep(db, []byte("s/0"), []byte("s/:"), dry, pick)
 }
