@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/aidilfahmi/cosmotrim/internal/appprune"
@@ -127,10 +128,15 @@ func runPrune(dataDir string, o options) error {
 	}
 	started := time.Now()
 
-	var failures []error
+	var (
+		mu       sync.Mutex
+		failures []error
+	)
 	fail := func(step string, err error) {
 		logf("ERROR %s: %v", step, err)
+		mu.Lock()
 		failures = append(failures, fmt.Errorf("%s: %w", step, err))
+		mu.Unlock()
 	}
 
 	app, err := appHeight(dir, o.backend)
@@ -138,28 +144,41 @@ func runPrune(dataDir string, o options) error {
 		return fmt.Errorf("read app height: %w", err)
 	}
 
-	// 1. Block store + state store. The retain height also drives tx_index.
-	var retain int64
-	if dbutil.Exists(dir, "blockstore") && (o.tendermint || o.txIndex) {
-		retain, err = pruneComet(dir, app, o)
-		if err != nil {
-			fail("blockstore/state", err)
-		}
-	}
+	// The application state does not depend on the CometBFT databases (the app
+	// height above is already read), so it runs alongside them. Only tx_index
+	// needs the retain height from the block store, so those two stay in order.
+	var wg sync.WaitGroup
+	wg.Add(2)
 
-	// 2. Tx and block index.
-	if o.txIndex && retain > 0 && dbutil.Exists(dir, "tx_index") {
-		if err := pruneTxIndex(dir, retain, o); err != nil {
-			fail("tx_index", err)
+	go func() {
+		defer wg.Done()
+		// 1. Block store + state store. The retain height also drives tx_index.
+		var retain int64
+		if dbutil.Exists(dir, "blockstore") && (o.tendermint || o.txIndex) {
+			var err error
+			if retain, err = pruneComet(dir, app, o); err != nil {
+				fail("blockstore/state", err)
+			}
 		}
-	}
+		// 2. Tx and block index.
+		if o.txIndex && retain > 0 && dbutil.Exists(dir, "tx_index") {
+			if err := pruneTxIndex(dir, retain, o); err != nil {
+				fail("tx_index", err)
+			}
+		}
+	}()
 
-	// 3. Application state.
-	if o.cosmosSdk && dbutil.Exists(dir, "application") {
-		if err := pruneApp(dir, o); err != nil {
-			fail("application", err)
+	go func() {
+		defer wg.Done()
+		// 3. Application state.
+		if o.cosmosSdk && dbutil.Exists(dir, "application") {
+			if err := pruneApp(dir, o); err != nil {
+				fail("application", err)
+			}
 		}
-	}
+	}()
+
+	wg.Wait()
 
 	logf("finished in %s", time.Since(started).Round(time.Second))
 	if len(failures) > 0 {
@@ -236,8 +255,18 @@ func pruneComet(dir string, app int64, o options) (int64, error) {
 	changed = changed || n > 0
 
 	if o.compact && !o.dryRun && changed {
-		compact("blockstore", func() error { return dbutil.CompactComet(s.BlockDB) })
-		compact("state", func() error { return dbutil.CompactComet(s.StateDB) })
+		// Independent databases: compact them at the same time.
+		var cwg sync.WaitGroup
+		cwg.Add(2)
+		go func() {
+			defer cwg.Done()
+			compact("blockstore", func() error { return dbutil.CompactComet(s.BlockDB) })
+		}()
+		go func() {
+			defer cwg.Done()
+			compact("state", func() error { return dbutil.CompactComet(s.StateDB) })
+		}()
+		cwg.Wait()
 	}
 	return plan.RetainHeight, nil
 }
