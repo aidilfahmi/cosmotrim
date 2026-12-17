@@ -100,7 +100,9 @@ func blockKeyHeight(key []byte) (int64, bool) {
 }
 
 // Prune deletes every entry below retainHeight. With dryRun it only counts.
-func Prune(db cmtdb.DB, retainHeight int64, dryRun bool) (scanned, deleted int, err error) {
+// progress, if not nil, is called after each chunk with the running totals.
+func Prune(db cmtdb.DB, retainHeight int64, dryRun bool,
+	progress func(scanned, deleted int)) (scanned, deleted int, err error) {
 	var start []byte
 	for {
 		it, err := db.Iterator(start, nil)
@@ -140,6 +142,9 @@ func Prune(db cmtdb.DB, retainHeight int64, dryRun bool) (scanned, deleted int, 
 			b.Close()
 		}
 		deleted += len(del)
+		if progress != nil {
+			progress(scanned, deleted)
+		}
 		if next == nil {
 			return scanned, deleted, nil
 		}

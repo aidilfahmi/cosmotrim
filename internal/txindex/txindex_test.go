@@ -54,11 +54,11 @@ func TestPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, wouldDelete, err := Prune(db, 31, true)
+	_, wouldDelete, err := Prune(db, 31, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, deleted, err := Prune(db, 31, false)
+	_, deleted, err := Prune(db, 31, false, nil)
 	if err != nil || deleted != wouldDelete || deleted == 0 {
 		t.Fatalf("deleted=%d dry=%d err=%v", deleted, wouldDelete, err)
 	}

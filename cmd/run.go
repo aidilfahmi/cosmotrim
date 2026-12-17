@@ -287,11 +287,18 @@ func pruneTxIndex(dir string, retain int64, o options) error {
 		return err
 	}
 	defer db.Close()
-	scanned, deleted, err := txindex.Prune(db, retain, o.dryRun)
 	verb := "deleted"
 	if o.dryRun {
 		verb = "would delete"
 	}
+	logf("tx_index: scanning (can take a while on a large index)...")
+	last := time.Now()
+	scanned, deleted, err := txindex.Prune(db, retain, o.dryRun, func(sc, del int) {
+		if time.Since(last) > 30*time.Second {
+			logf("tx_index: scanned %d keys, %s %d so far", sc, verb, del)
+			last = time.Now()
+		}
+	})
 	logf("tx_index: scanned %d keys, %s %d below height %d", scanned, verb, deleted, retain)
 	if err != nil {
 		return err
